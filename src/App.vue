@@ -581,6 +581,17 @@
               @load-commit-files="loadThreadCommitFiles"
               @open-commit-file="onOpenContentHeaderCommitFile"
             />
+            <button
+              v-if="canUseFullscreen"
+              class="content-header-fullscreen-button"
+              type="button"
+              :aria-label="fullscreenButtonLabel"
+              :title="fullscreenButtonLabel"
+              @click="onToggleFullscreen"
+            >
+              <IconTablerMinimize v-if="isFullscreenMode" class="content-header-fullscreen-icon" />
+              <IconTablerMaximize v-else class="content-header-fullscreen-icon" />
+            </button>
           </template>
         </ContentHeader>
 
@@ -1184,6 +1195,8 @@ import IconTablerBolt from './components/icons/IconTablerBolt.vue'
 import IconTablerSearch from './components/icons/IconTablerSearch.vue'
 import IconTablerSettings from './components/icons/IconTablerSettings.vue'
 import IconTablerTerminal from './components/icons/IconTablerTerminal.vue'
+import IconTablerMaximize from './components/icons/IconTablerMaximize.vue'
+import IconTablerMinimize from './components/icons/IconTablerMinimize.vue'
 import IconTablerX from './components/icons/IconTablerX.vue'
 import { useDesktopState } from './composables/useDesktopState'
 import { useMobile } from './composables/useMobile'
@@ -1231,6 +1244,7 @@ import type { GitCommitFileChange, GitCommitOption, LocalDirectoryEntry, Telegra
 import { getFreeModeStatus, setFreeMode, setFreeModeCustomKey, setCustomProvider } from './api/codexGateway'
 import { getPathLeafName, getPathParent, isProjectlessChatPath, normalizePathForUi } from './pathUtils.js'
 import { copyTextToClipboard } from './utils/clipboard'
+import { isFullscreenActive, isFullscreenSupported, toggleFullscreen } from './utils/fullscreen'
 
 const ThreadConversation = defineAsyncComponent(() => import('./components/content/ThreadConversation.vue'))
 const ThreadTerminalPanel = defineAsyncComponent(() => import('./components/content/ThreadTerminalPanel.vue'))
@@ -1513,6 +1527,8 @@ const homeTerminalOpen = ref(false)
 const isTerminalInputFocused = ref(false)
 const isTerminalKeyboardFocusFallbackActive = ref(false)
 const isThreadTerminalAvailable = ref(true)
+const canUseFullscreen = ref(false)
+const isFullscreenMode = ref(false)
 const terminalProjectQuickCommands = ref<ThreadTerminalQuickCommand[]>([])
 const terminalStoredQuickCommands = ref<TerminalHeaderQuickCommand[]>(loadTerminalStoredQuickCommands())
 const terminalHeaderDropdownValue = ref('')
@@ -2121,9 +2137,13 @@ const telegramStatusText = computed(() => {
   const error = telegramStatus.value.lastError ? `, ${t('error')}: ${telegramStatus.value.lastError}` : ''
   return `${base}, ${mapped}${error}`
 })
+const fullscreenButtonLabel = computed(() => (
+  isFullscreenMode.value ? t('Exit fullscreen') : t('Enter fullscreen')
+))
 
 onMounted(() => {
   document.addEventListener('pointerdown', onDocumentPointerDown)
+  document.addEventListener('fullscreenchange', onFullscreenChange)
   window.addEventListener('keydown', onWindowKeyDown)
   document.addEventListener('visibilitychange', onDocumentVisibilityChange)
   window.addEventListener('pageshow', onWindowPageShow)
@@ -2144,6 +2164,7 @@ onMounted(() => {
   void loadFreeModeStatus()
   void refreshThreadTerminalStatus()
   void refreshTerminalQuickCommands()
+  syncFullscreenState()
 })
 
 watch(visibleFeedbackErrors, (values, oldValues) => {
@@ -2158,6 +2179,7 @@ watch(visibleFeedbackErrors, (values, oldValues) => {
 
 onUnmounted(() => {
   document.removeEventListener('pointerdown', onDocumentPointerDown)
+  document.removeEventListener('fullscreenchange', onFullscreenChange)
   window.removeEventListener('keydown', onWindowKeyDown)
   document.removeEventListener('visibilitychange', onDocumentVisibilityChange)
   window.removeEventListener('pageshow', onWindowPageShow)
@@ -2177,6 +2199,24 @@ onUnmounted(() => {
   clearTerminalKeyboardFocusFallbackTimer()
   stopPolling()
 })
+
+function syncFullscreenState(): void {
+  canUseFullscreen.value = isFullscreenSupported()
+  isFullscreenMode.value = isFullscreenActive()
+}
+
+function onFullscreenChange(): void {
+  syncFullscreenState()
+}
+
+async function onToggleFullscreen(): Promise<void> {
+  const result = await toggleFullscreen(document.documentElement)
+  if (result === 'unsupported') {
+    canUseFullscreen.value = false
+    return
+  }
+  syncFullscreenState()
+}
 
 function updateVisualViewportState(): void {
   if (typeof window === 'undefined') return
@@ -5164,6 +5204,18 @@ async function loadWorktreeBranches(sourceCwd: string): Promise<void> {
 
 .content-header-terminal-command {
   @apply max-w-48;
+}
+
+.content-header-fullscreen-button {
+  @apply grid h-8 w-8 shrink-0 place-items-center rounded-full border border-zinc-200 bg-white text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-950 active:bg-zinc-100;
+}
+
+.content-header-fullscreen-icon {
+  @apply h-4 w-4;
+}
+
+:global(:root.dark) .content-header-fullscreen-button {
+  @apply border-zinc-700 bg-zinc-900 text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100 active:bg-zinc-700;
 }
 
 .content-header-terminal-command :deep(.composer-dropdown-trigger) {
