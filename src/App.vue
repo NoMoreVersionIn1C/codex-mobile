@@ -241,7 +241,7 @@
                   :options="uiLanguageOptions"
                   :placeholder="t('UI language')"
                   menu-align="end"
-                  @update:model-value="setUiLanguage($event as 'en' | 'zh-CN')"
+                  @update:model-value="setUiLanguage($event as 'en' | 'zh-CN' | 'ru-RU')"
                 />
               </div>
               <button class="sidebar-settings-row" type="button" :title="SETTINGS_HELP.chatWidth" @click="cycleChatWidth">
